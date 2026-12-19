@@ -115,6 +115,8 @@
             align-items:center; justify-content:center; z-index:60; padding:18px;}
   .modal-bg.show{display:flex;}
   .modal{background:#fff; border-radius:16px; padding:20px; max-width:420px; width:100%;}
+  .picker-list{display:flex; flex-direction:column; gap:8px; max-height:55vh; overflow-y:auto; margin:12px 0;}
+  .picker-empty{color:var(--muted); text-align:center; padding:16px 0;}
   .modal h3{margin:0 0 10px; font-size:16px;}
   .modal p{font-size:14px; line-height:1.7; color:#33414f;}
   .modal .row{margin-top:16px; justify-content:flex-end;}
@@ -205,7 +207,7 @@
         <span class="grow"></span>
         <span class="hint" id="draw-info"></span>
       </div>
-      <p class="hint" id="draw-hint">「抽選する」を押すと組み合わせを作ります。「手動で作る」を押すと空のコートが用意され、未配置の選手をタップしてから空き枠をタップすると、その枠に入れられます（配置済みの選手同士の入れ替えや、休憩者との交換もできます）。空き枠が残っている間は確定できません。選手を2人タップすると入れ替えできます（休憩者との交換も可）。確定済みラウンドで既に組んだことのあるペアになると、そのペアが黄色く警告表示されます。対戦カード（ペア対ペア）が以前と全く同じになった場合は、コート全体が黄色く警告表示されます。気に入ったコートは「固定する」を押しておくと、「引き直し」のときにその組み合わせはそのままで上のコートに配置し直され、他のコートと休憩者だけ再抽選されます。名前の横の「試合・休憩」は確定済みラウンドの当日中の回数です。よければ「この組み合わせで確定」を押してください。</p>
+      <p class="hint" id="draw-hint">「抽選する」を押すと組み合わせを作ります。「手動で作る」を押すと空のコートが用意され、空き枠をタップすると未配置の選手がポップアップで表示されるので、入れたい選手を選んでください。未配置の選手をタップしてから空き枠をタップしても入れられます（配置済みの選手同士の入れ替えや、休憩者との交換もできます）。空き枠が残っている間は確定できません。選手を2人タップすると入れ替えできます（休憩者との交換も可）。確定済みラウンドで既に組んだことのあるペアになると、そのペアが黄色く警告表示されます。対戦カード（ペア対ペア）が以前と全く同じになった場合は、コート全体が黄色く警告表示されます。気に入ったコートは「固定する」を押しておくと、「引き直し」のときにその組み合わせはそのままで上のコートに配置し直され、他のコートと休憩者だけ再抽選されます。名前の横の「試合・休憩」は確定済みラウンドの当日中の回数です。よければ「この組み合わせで確定」を押してください。</p>
       <label style="display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; margin-top:8px;">
         組み分けの優先順位
         <select id="draw-mode-select" onchange="onDrawModeChange()" style="flex:1; min-width:0; padding:11px; font-size:16px; border:1px solid var(--border); border-radius:10px; background:#fff;">
@@ -253,6 +255,15 @@
 
 <div class="action-bar" id="action-bar"></div>
 <div id="toast"></div>
+<div class="modal-bg" id="picker-bg" onclick="if(event.target===this)closePicker()">
+  <div class="modal">
+    <h3 id="picker-title">未配置の選手から選ぶ</h3>
+    <div class="picker-list" id="picker-list"></div>
+    <div class="row">
+      <button class="btn" onclick="closePicker()">キャンセル</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-bg">
   <div class="modal">
     <h3 id="modal-title"></h3>
@@ -1193,6 +1204,10 @@ function tapChip(loc){
     toast('固定中のコートです。入れ替える場合は固定を解除してください');
     return;
   }
+  if (!selectedChip && loc.kind === 'court' && !getSlot(loc)){
+    openPicker(loc);
+    return;
+  }
   if (!selectedChip){
     selectedChip = loc;
   } else if (JSON.stringify(selectedChip) === JSON.stringify(loc)){
@@ -1221,6 +1236,47 @@ function tapChip(loc){
     }
   }
   renderDraw();
+}
+/* --- 空き枠タップ時の未配置選手ポップアップ --- */
+let pickerLoc = null;
+function openPicker(loc){
+  pickerLoc = loc;
+  const stats = computeStats(state.history);
+  document.getElementById('picker-title').textContent =
+    'コート' + (loc.court + 1) + 'に入れる選手を選ぶ（未配置' + state.draft.rest.length + '人）';
+  const list = document.getElementById('picker-list');
+  if (!state.draft.rest.length){
+    list.innerHTML = '<div class="picker-empty">未配置の選手はいません</div>';
+  } else {
+    list.innerHTML = state.draft.rest.map(id => {
+      const p = byId(id);
+      if (!p) return '';
+      const playN = stats.play[id] || 0, restN = stats.rest[id] || 0;
+      return '<button class="chip" onclick=\'pickPlayer(' + JSON.stringify(id) + ')\'>' +
+        '<span class="name">' + esc(p.name) + '</span>' + genderBadge(p) +
+        '<span class="badge count">試合' + playN + '・休憩' + restN + '</span>' +
+        (state.showLevel ? '<span class="badge level">Lv.' + p.level + '</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+  document.getElementById('picker-bg').classList.add('show');
+}
+function closePicker(){
+  pickerLoc = null;
+  document.getElementById('picker-bg').classList.remove('show');
+}
+function pickPlayer(id){
+  if (!pickerLoc || !state.draft || state.draftConfirmed){ closePicker(); return; }
+  const idx = state.draft.rest.indexOf(id);
+  if (idx < 0 || getSlot(pickerLoc)){ closePicker(); renderDraw(); return; }
+  setSlot(pickerLoc, id);
+  state.draft.rest.splice(idx, 1);
+  selectedChip = null;
+  closePicker();
+  save();
+  renderDraw();
+  const p = byId(id);
+  toast((p ? p.name : '') + 'を配置しました');
 }
 function confirmDraft(){
   if (!state.draft || state.draftConfirmed) return;
