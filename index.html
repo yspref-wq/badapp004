@@ -1072,6 +1072,8 @@ function toggleLockCourt(ci){
 // 引き直し：固定コートの組み合わせはそのままで上のコートへ配置し直し、未固定コート＋休憩者の間で再抽選する
 function redrawDraft(){
   if (!state.draft || state.draftConfirmed){ doDraw(); return; }
+  // 手動作成中で空き枠が残っている場合は、全体を抽選で作り直す
+  if (state.draft.courts.flat(2).some(id => !id)){ doDraw(); return; }
   const playersById = {};
   for (const p of state.roster) playersById[p.id] = p;
   const next = redrawWithLocks(state.draft, [...lockedCourtSet()],
@@ -1081,6 +1083,7 @@ function redrawDraft(){
     return;
   }
   state.draft = { courts: next.courts, rest: next.rest };
+  state.draftManual = false; // 引き直し後は通常の抽選組み合わせとして扱う
   state.lockedCourts = next.lockedCourts; // 上へ配置し直した後の固定コート番号
   selectedChip = null;
   save();
@@ -1416,6 +1419,7 @@ function renderActionBar(){
         ' onclick="startManual()">✋ 手動で作る</button>';
     } else if (state.draftManual){
       bar.innerHTML =
+        '<button class="btn" onclick="redrawDraft()">🔁 引き直し</button>' +
         '<button class="btn" onclick="fillManualRest()">🎲 残りを抽選で埋める</button>' +
         '<button class="btn primary" onclick="confirmDraft()">✅ この組み合わせで確定</button>';
     } else {
