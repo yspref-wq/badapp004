@@ -976,6 +976,17 @@ function confirmReset(){
 }
 
 /* --- 組み分け --- */
+// ラウンド開始：組み分けタブへ移動し、「抽選する」か「手動で作る」かを選んでもらう
+function startRound(){
+  const parts = participants();
+  if (parts.length < 4){
+    toast('開始には参加者が4人以上必要です');
+    showTab('members');
+    return;
+  }
+  showTab('draw');
+  renderDraw();
+}
 function doDraw(){
   const parts = participants();
   if (parts.length < 4){
@@ -1388,8 +1399,8 @@ function renderActionBar(){
   if (currentTab === 'members'){
     bar.innerHTML = '<button class="btn primary" ' +
       (parts.length < 4 ? 'disabled' : '') +
-      ' onclick="doDraw()">🎲 第' + (state.history.length + 1) +
-      'ラウンドを抽選する（参加者' + parts.length + '人）</button>';
+      ' onclick="startRound()">▶ 第' + (state.history.length + 1) +
+      'ラウンドを開始する（参加者' + parts.length + '人）</button>';
   } else if (currentTab === 'draw'){
     if (!state.draft){
       bar.innerHTML = '<button class="btn primary" ' +
@@ -1415,7 +1426,7 @@ function renderActionBar(){
   } else {
     bar.innerHTML = '<button class="btn primary" ' +
       (parts.length < 4 ? 'disabled' : '') +
-      ' onclick="doDraw()">🎲 次のラウンドを抽選する</button>';
+      ' onclick="startRound()">▶ 次のラウンドを開始する</button>';
   }
 }
 
