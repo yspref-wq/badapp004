@@ -687,6 +687,8 @@ function showTab(tab){
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
     document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
   }
+  if (tab === 'draw') renderDraw();
+  if (tab === 'history') renderHistory();
   renderActionBar();
   window.scrollTo(0, 0);
 }
@@ -1114,7 +1116,8 @@ function renderDraw(){
   const roundNo = state.history.length + 1;
   document.getElementById('round-title').textContent =
     state.draftConfirmed ? '第' + state.history.length + 'ラウンド（確定済み）'
-                         : '第' + roundNo + 'ラウンド';
+                         : '第' + roundNo + 'ラウンド' +
+                           (state.draft && state.draftManual ? '（手動で組み合わせ中）' : '');
   const parts = participants();
   document.getElementById('draw-info').textContent =
     '参加者' + parts.length + '人 ／ ' + state.courts + 'コート指定';
